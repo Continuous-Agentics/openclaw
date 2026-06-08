@@ -429,6 +429,7 @@ export function recordScheduleComputeError(params: {
 
   if (errorCount >= MAX_SCHEDULE_ERRORS) {
     job.enabled = false;
+    job.state.disabledReason = `repeated schedule errors (${errorCount}): ${errText.slice(0, 160)}`;
     state.deps.log.error(
       { jobId: job.id, name: job.name, errorCount, err: errText },
       "cron: auto-disabled job after repeated schedule errors",
@@ -713,6 +714,7 @@ export function createJob(state: CronServiceState, input: CronJobCreate): CronJo
     payload: input.payload,
     delivery: resolveInitialCronDelivery(input),
     failureAlert: input.failureAlert,
+    circuitBreaker: input.circuitBreaker,
     state: {
       ...input.state,
     },
@@ -738,6 +740,16 @@ export function applyJobPatch(
   }
   if (typeof patch.enabled === "boolean") {
     job.enabled = patch.enabled;
+    if (patch.enabled) {
+      // Re-enabling clears any auto-disable reason and resets the error/schedule
+      // counters so the circuit breaker starts fresh (DOPS-517).
+      job.state.disabledReason = undefined;
+      job.state.consecutiveErrors = 0;
+      job.state.scheduleErrorCount = undefined;
+    }
+  }
+  if (patch.circuitBreaker !== undefined) {
+    job.circuitBreaker = patch.circuitBreaker;
   }
   if (typeof patch.deleteAfterRun === "boolean") {
     job.deleteAfterRun = patch.deleteAfterRun;

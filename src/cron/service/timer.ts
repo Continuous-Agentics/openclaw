@@ -560,6 +560,31 @@ function tryFinishCronTaskRun(
 }
 /** Default max retries for one-shot jobs on transient errors (#24355). */
 const DEFAULT_MAX_TRANSIENT_RETRIES = 3;
+/**
+ * Default consecutive-error threshold for the recurring-job circuit breaker
+ * (DOPS-517). After this many consecutive error runs, a recurring job is
+ * auto-disabled (in "disable" mode) so a permanently-broken job stops firing
+ * at full cadence. Configurable via cronConfig.circuitBreaker / per-job override.
+ */
+const DEFAULT_CIRCUIT_BREAKER_THRESHOLD = 5;
+
+type ResolvedCircuitBreaker = {
+  enabled: boolean;
+  threshold: number;
+  mode: "disable" | "backoff";
+};
+
+function resolveCircuitBreaker(state: CronServiceState, job: CronJob): ResolvedCircuitBreaker {
+  const global = state.deps.cronConfig?.circuitBreaker;
+  const perJob = job.circuitBreaker;
+  // Enabled by default; opt out by setting enabled:false globally or per job.
+  // A per-job setting (when present) takes precedence over the global one.
+  const enabled = perJob?.enabled ?? global?.enabled ?? true;
+  const rawThreshold = perJob?.consecutiveErrorThreshold ?? global?.consecutiveErrorThreshold;
+  const threshold = clampPositiveInt(rawThreshold, DEFAULT_CIRCUIT_BREAKER_THRESHOLD);
+  const mode = perJob?.mode ?? global?.mode ?? "disable";
+  return { enabled, threshold, mode };
+}
 
 function resolveCronNextRunWithLowerBound(params: {
   state: CronServiceState;
@@ -936,6 +961,9 @@ export function applyJobResult(
     job.state.consecutiveErrors = 0;
     job.state.consecutiveSkipped = 0;
     job.state.lastFailureAlertAtMs = undefined;
+    // A successful run clears any prior auto-disable reason so re-enabled jobs
+    // (or jobs that recover) don't carry a stale disabledReason in status.
+    job.state.disabledReason = undefined;
   }
 
   const shouldDelete =
@@ -977,6 +1005,9 @@ export function applyJobResult(
           // to preserve the error state for inspection.
           job.enabled = false;
           job.state.nextRunAtMs = undefined;
+          job.state.disabledReason = retryHint.retryable
+            ? `max retries exhausted (${consecutive} attempts); last error: ${(result.error?.trim() || "unknown reason").slice(0, 160)}`
+            : `permanent error: ${(result.error?.trim() || "unknown reason").slice(0, 160)}`;
           state.deps.log.warn(
             {
               jobId: job.id,
@@ -991,6 +1022,39 @@ export function applyJobResult(
         }
       }
     } else if (result.status === "error" && isJobEnabled(job)) {
+      // Circuit breaker (DOPS-517): a recurring job that fails this many times in
+      // a row is auto-disabled so a permanently-broken job stops firing at full
+      // cadence and compounding. One-shot jobs are handled by the retry policy above.
+      const breaker = resolveCircuitBreaker(state, job);
+      const consecutive = job.state.consecutiveErrors ?? 1;
+      if (breaker.enabled && breaker.mode === "disable" && consecutive >= breaker.threshold) {
+        job.enabled = false;
+        job.state.nextRunAtMs = undefined;
+        job.state.runningAtMs = undefined;
+        job.state.disabledReason = `circuit-breaker: ${consecutive} consecutive errors (last: ${(result.error?.trim() || "unknown reason").slice(0, 160)})`;
+        state.deps.log.warn(
+          {
+            jobId: job.id,
+            jobName: job.name,
+            consecutiveErrors: consecutive,
+            threshold: breaker.threshold,
+            error: result.error,
+          },
+          "cron: circuit breaker tripped — auto-disabling recurring job after repeated errors",
+        );
+        // Alert-once: the failure-alert above already fired (with cooldown gating)
+        // via maybeEmitFailureAlert; emit a one-time disable notice so the trip is
+        // not silent, mirroring the schedule-error auto-disable notice (#28861).
+        state.deps.enqueueSystemEvent(
+          `⚠️ Cron job "${job.name}" was auto-disabled by the circuit breaker after ${consecutive} consecutive errors. Last error: ${(result.error?.trim() || "unknown reason").slice(0, 200)}`,
+          {
+            agentId: job.agentId,
+            sessionKey: job.sessionKey,
+            contextKey: `cron:${job.id}:circuit-breaker-disabled`,
+          },
+        );
+        return shouldDelete;
+      }
       // Apply exponential backoff for errored jobs to prevent retry storms.
       const backoff = errorBackoffMs(job.state.consecutiveErrors ?? 1);
       let normalNext: number | undefined;

@@ -785,6 +785,14 @@ export const OpenClawSchema = z
           })
           .strict()
           .optional(),
+        circuitBreaker: z
+          .object({
+            enabled: z.boolean().optional(),
+            consecutiveErrorThreshold: z.number().int().min(1).max(1000).optional(),
+            mode: z.enum(["disable", "backoff"]).optional(),
+          })
+          .strict()
+          .optional(),
       })
       .strict()
       .superRefine((val, ctx) => {

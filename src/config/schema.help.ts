@@ -1704,6 +1704,14 @@ export const FIELD_HELP: Record<string, string> = {
     "Maximum bytes per cron run-log file before pruning rewrites to the last keepLines entries (for example `2mb`, default `2000000`).",
   "cron.runLog.keepLines":
     "How many trailing run-log lines to retain when a file exceeds maxBytes (default `2000`). Increase for longer forensic history or lower for smaller disks.",
+  "cron.circuitBreaker":
+    "Circuit-breaker controls for recurring cron jobs. After repeated consecutive errors a recurring job is auto-disabled so a permanently-broken job stops firing at full cadence and compounding.",
+  "cron.circuitBreaker.enabled":
+    "Enables the recurring-job circuit breaker (default: enabled). Set to false to keep the legacy behavior where recurring jobs back off on error but never auto-disable.",
+  "cron.circuitBreaker.consecutiveErrorThreshold":
+    "Number of consecutive error runs before the breaker trips for a recurring job (default `5`). Per-job overrides take precedence over this global default.",
+  "cron.circuitBreaker.mode":
+    "Action when the breaker trips: `disable` (default) sets the job to disabled and stops firing; `backoff` keeps exponential backoff but never auto-disables.",
   hooks:
     "Inbound webhook automation surface for mapping external events into wake or agent actions in OpenClaw. Keep this locked down with explicit token/session/agent controls before exposing it beyond trusted networks.",
   "hooks.enabled":
