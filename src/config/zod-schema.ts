@@ -793,6 +793,15 @@ export const OpenClawSchema = z
           })
           .strict()
           .optional(),
+        watch: z
+          .object({
+            defaultIntervalMs: z.number().int().positive().optional(),
+            minIntervalMs: z.number().int().positive().optional(),
+            maxDurationMs: z.number().int().positive().optional(),
+            maxAttempts: z.number().int().min(0).optional(),
+          })
+          .strict()
+          .optional(),
       })
       .strict()
       .superRefine((val, ctx) => {

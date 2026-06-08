@@ -1712,6 +1712,16 @@ export const FIELD_HELP: Record<string, string> = {
     "Number of consecutive error runs before the breaker trips for a recurring job (default `5`). Per-job overrides take precedence over this global default.",
   "cron.circuitBreaker.mode":
     "Action when the breaker trips: `disable` (default) sets the job to disabled and stops firing; `backoff` keeps exponential backoff but never auto-disables.",
+  "cron.watch":
+    "Defaults for the out-of-session wake-on-terminal-state watcher primitive. The watcher polls an external command on a long interval (holding no agent session lock) and fires exactly one wake when the watched job reaches a terminal state.",
+  "cron.watch.defaultIntervalMs":
+    "Default poll cadence in ms for a watch that does not specify one (default `600000`, i.e. 10 minutes). Keep this long; terminal wakes use next-heartbeat by default.",
+  "cron.watch.minIntervalMs":
+    "Minimum allowed poll cadence in ms (default `30000`). Requested intervals below this are clamped to prevent hot polling of external systems.",
+  "cron.watch.maxDurationMs":
+    "Maximum total watch lifetime in ms before the watcher gives up and fires a terminal `timeout` wake (default `21600000`, i.e. 6 hours).",
+  "cron.watch.maxAttempts":
+    "Maximum number of polls before a terminal `timeout` wake (default `0` = unlimited; bounded instead by maxDurationMs).",
   hooks:
     "Inbound webhook automation surface for mapping external events into wake or agent actions in OpenClaw. Keep this locked down with explicit token/session/agent controls before exposing it beyond trusted networks.",
   "hooks.enabled":

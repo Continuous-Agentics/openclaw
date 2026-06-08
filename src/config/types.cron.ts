@@ -79,4 +79,23 @@ export type CronConfig = {
   failureDestination?: CronFailureDestinationConfig;
   /** Circuit-breaker controls for recurring jobs (auto-disable after repeated errors). */
   circuitBreaker?: CronCircuitBreakerConfig;
+  /** Defaults for the wake-on-terminal-state watcher primitive (DOPS-518). */
+  watch?: CronWatchConfig;
+};
+
+/**
+ * Defaults for the out-of-session "wake-on-terminal-state" watcher primitive
+ * (DOPS-518). The watcher polls an external command on a long interval, holding
+ * NO agent session lock, and fires exactly one wake when the watched job reaches
+ * a terminal state (success / failure / cancelled / timeout).
+ */
+export type CronWatchConfig = {
+  /** Default poll cadence in ms when a watch does not specify one (default: 10 min). */
+  defaultIntervalMs?: number;
+  /** Minimum allowed poll cadence in ms (default: 30s) to prevent hot polling. */
+  minIntervalMs?: number;
+  /** Maximum total watch lifetime in ms before a terminal "timeout" wake (default: 6h). */
+  maxDurationMs?: number;
+  /** Maximum number of polls before a terminal "timeout" wake (default: 0 = unlimited). */
+  maxAttempts?: number;
 };
