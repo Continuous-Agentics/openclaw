@@ -28,6 +28,25 @@ export type CronFailureDestinationConfig = {
   mode?: "announce" | "webhook";
 };
 
+/**
+ * Circuit-breaker controls for recurring cron jobs (DOPS-517).
+ * After `consecutiveErrorThreshold` consecutive error runs, a recurring job is
+ * auto-disabled (mode "disable", default) so a permanently-broken job stops
+ * firing at full cadence and compounding. One-shot (`at`) jobs already disable
+ * via the retry policy, so this applies to `every`/`cron` schedules.
+ */
+export type CronCircuitBreakerConfig = {
+  enabled?: boolean;
+  /** Consecutive error runs before tripping the breaker (default: 5). */
+  consecutiveErrorThreshold?: number;
+  /**
+   * Action when the breaker trips:
+   * - "disable" (default): set job.enabled=false and stop firing.
+   * - "backoff": keep the existing exponential backoff but never auto-disable.
+   */
+  mode?: "disable" | "backoff";
+};
+
 export type CronConfig = {
   enabled?: boolean;
   store?: string;
@@ -58,4 +77,25 @@ export type CronConfig = {
   failureAlert?: CronFailureAlertConfig;
   /** Default destination for failure notifications across all cron jobs. */
   failureDestination?: CronFailureDestinationConfig;
+  /** Circuit-breaker controls for recurring jobs (auto-disable after repeated errors). */
+  circuitBreaker?: CronCircuitBreakerConfig;
+  /** Defaults for the wake-on-terminal-state watcher primitive (DOPS-518). */
+  watch?: CronWatchConfig;
+};
+
+/**
+ * Defaults for the out-of-session "wake-on-terminal-state" watcher primitive
+ * (DOPS-518). The watcher polls an external command on a long interval, holding
+ * NO agent session lock, and fires exactly one wake when the watched job reaches
+ * a terminal state (success / failure / cancelled / timeout).
+ */
+export type CronWatchConfig = {
+  /** Default poll cadence in ms when a watch does not specify one (default: 10 min). */
+  defaultIntervalMs?: number;
+  /** Minimum allowed poll cadence in ms (default: 30s) to prevent hot polling. */
+  minIntervalMs?: number;
+  /** Maximum total watch lifetime in ms before a terminal "timeout" wake (default: 6h). */
+  maxDurationMs?: number;
+  /** Maximum number of polls before a terminal "timeout" wake (default: 0 = unlimited). */
+  maxAttempts?: number;
 };

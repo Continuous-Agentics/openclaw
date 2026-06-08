@@ -209,6 +209,15 @@ export const CronFailureAlertSchema = Type.Object(
   { additionalProperties: false },
 );
 
+export const CronCircuitBreakerSchema = Type.Object(
+  {
+    enabled: Type.Optional(Type.Boolean()),
+    consecutiveErrorThreshold: Type.Optional(Type.Integer({ minimum: 1 })),
+    mode: Type.Optional(Type.Union([Type.Literal("disable"), Type.Literal("backoff")])),
+  },
+  { additionalProperties: false },
+);
+
 export const CronFailureDestinationSchema = Type.Object(
   {
     channel: Type.Optional(Type.Union([Type.Literal("last"), NonEmptyString])),
@@ -294,6 +303,8 @@ export const CronJobStateSchema = Type.Object(
     lastDurationMs: Type.Optional(Type.Integer({ minimum: 0 })),
     consecutiveErrors: Type.Optional(Type.Integer({ minimum: 0 })),
     consecutiveSkipped: Type.Optional(Type.Integer({ minimum: 0 })),
+    scheduleErrorCount: Type.Optional(Type.Integer({ minimum: 0 })),
+    disabledReason: Type.Optional(Type.String()),
     lastDelivered: Type.Optional(Type.Boolean()),
     lastDeliveryStatus: Type.Optional(CronDeliveryStatusSchema),
     lastDeliveryError: Type.Optional(Type.String()),
@@ -317,6 +328,8 @@ const CronJobStatePatchSchema = Type.Object(
     lastDurationMs: Type.Optional(Type.Integer({ minimum: 0 })),
     consecutiveErrors: Type.Optional(Type.Integer({ minimum: 0 })),
     consecutiveSkipped: Type.Optional(Type.Integer({ minimum: 0 })),
+    scheduleErrorCount: Type.Optional(Type.Integer({ minimum: 0 })),
+    disabledReason: Type.Optional(Type.String()),
     lastDelivered: Type.Optional(Type.Boolean()),
     lastDeliveryStatus: Type.Optional(CronDeliveryStatusSchema),
     lastDeliveryError: Type.Optional(Type.String()),
@@ -345,6 +358,7 @@ export const CronJobSchema = Type.Object(
     payload: CronPayloadSchema,
     delivery: Type.Optional(CronDeliverySchema),
     failureAlert: Type.Optional(Type.Union([Type.Literal(false), CronFailureAlertSchema])),
+    circuitBreaker: Type.Optional(CronCircuitBreakerSchema),
     state: CronJobStateSchema,
   },
   { additionalProperties: false },
@@ -378,6 +392,7 @@ export const CronAddParamsSchema = Type.Object(
     payload: CronPayloadSchema,
     delivery: Type.Optional(CronDeliverySchema),
     failureAlert: Type.Optional(Type.Union([Type.Literal(false), CronFailureAlertSchema])),
+    circuitBreaker: Type.Optional(CronCircuitBreakerSchema),
   },
   { additionalProperties: false },
 );
@@ -392,6 +407,7 @@ export const CronJobPatchSchema = Type.Object(
     payload: Type.Optional(CronPayloadPatchSchema),
     delivery: Type.Optional(CronDeliveryPatchSchema),
     failureAlert: Type.Optional(Type.Union([Type.Literal(false), CronFailureAlertSchema])),
+    circuitBreaker: Type.Optional(CronCircuitBreakerSchema),
     state: Type.Optional(CronJobStatePatchSchema),
   },
   { additionalProperties: false },

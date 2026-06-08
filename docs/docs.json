@@ -1250,6 +1250,7 @@
                 "pages": [
                   "automation/index",
                   "automation/cron-jobs",
+                  "automation/wake-on-terminal-state",
                   "automation/tasks",
                   "automation/taskflow",
                   "automation/standing-orders",

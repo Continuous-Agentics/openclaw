@@ -1,6 +1,7 @@
 import type { FailoverReason } from "../agents/pi-embedded-helpers/types.js";
 import type { EmbeddedAgentExecutionPhase } from "../agents/pi-embedded-runner/execution-phase.js";
 import type { ChannelId } from "../channels/plugins/types.public.js";
+import type { CronCircuitBreakerConfig } from "../config/types.cron.js";
 import type { HookExternalContentSource } from "../security/external-content.js";
 import type { CronJobBase } from "./types-shared.js";
 
@@ -221,6 +222,11 @@ export type CronJobState = {
   lastFailureAlertAtMs?: number;
   /** Number of consecutive schedule computation errors. Auto-disables job after threshold. */
   scheduleErrorCount?: number;
+  /**
+   * Human-readable reason a job was auto-disabled (circuit-breaker trip, exhausted
+   * retries, permanent error, repeated schedule errors). Cleared when re-enabled.
+   */
+  disabledReason?: string;
   /** Explicit delivery outcome, separate from execution outcome. */
   lastDeliveryStatus?: CronDeliveryStatus;
   /** Delivery-specific error text when available. */
@@ -244,6 +250,8 @@ export type CronJob = CronJobBase<
   CronFailureAlert | false
 > & {
   state: CronJobState;
+  /** Optional per-job circuit-breaker override (falls back to global cronConfig). */
+  circuitBreaker?: CronCircuitBreakerConfig;
 };
 
 export type CronStoreFile = {

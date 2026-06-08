@@ -463,6 +463,8 @@ Disable cron: `cron.enabled: false` or `OPENCLAW_SKIP_CRON=1`.
 
     **Recurring retry**: exponential backoff (30s to 60m) between retries. Backoff resets after the next successful run.
 
+    **Circuit breaker**: a recurring job that fails on `consecutiveErrorThreshold` consecutive runs (default `5`) is auto-disabled so a permanently-broken job stops firing at full cadence and compounding. Configure globally with `cron.circuitBreaker` (`enabled`, `consecutiveErrorThreshold`, `mode`) or per job with `job.circuitBreaker`; the per-job value wins. Set `mode: "backoff"` to keep backing off forever without auto-disabling, or `enabled: false` to turn the breaker off. When the breaker trips it sets `state.disabledReason` (visible in `cron list`/`cron show` and the gateway `cron.*` RPCs) and emits a single disable notice. Re-enabling a job (`cron update ... --enabled`) clears `disabledReason` and resets the error counter.
+
   </Accordion>
   <Accordion title="Maintenance">
     `cron.sessionRetention` (default `24h`) prunes isolated run-session entries. `cron.runLog.maxBytes` / `cron.runLog.keepLines` auto-prune run-log files.
